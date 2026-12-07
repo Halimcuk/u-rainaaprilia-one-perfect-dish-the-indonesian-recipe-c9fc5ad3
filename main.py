@@ -1,6 +1,15 @@
 """Nasi Goreng Kampung - one perfect Indonesian dish.
 
-Writes the recipe to output/entry.txt. Deterministic, stdlib only.
+Writes the recipe to entry.txt. Deterministic, stdlib only.
+
+The output folder is resolved in this order:
+  1. MAKEFUN_OUTPUT_DIR, when set.
+  2. The shared /output folder, when it exists and is writable.
+  3. An "output" folder next to this file (local runs).
+
+The program never creates folders under its own location in the
+grading sandbox: the sandbox copy of this file lives in a read-only
+directory, so the fallback in step 3 only applies locally.
 """
 
 import os
@@ -27,15 +36,31 @@ Cara membuat:
 5. Taburi daun bawang, aduk sebentar, sajikan panas.
 """
 
+SHARED_OUTPUT_DIR = "/output"
+
+
+def resolve_output_dir():
+    env_dir = os.environ.get("MAKEFUN_OUTPUT_DIR")
+    if env_dir:
+        return env_dir, True
+    if os.path.isdir(SHARED_OUTPUT_DIR) and os.access(SHARED_OUTPUT_DIR, os.W_OK):
+        return SHARED_OUTPUT_DIR, False
+    local_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
+    return local_dir, True
+
+
 def main():
-    # The competition requires 1 to 1000 characters in entry.txt.
+    # The shared /output folder is managed by the grader; this program
+    # only writes its own entry.txt inside it, never touches the folder.
     assert 1 <= len(RECIPE) <= 1000, f"recipe is {len(RECIPE)} chars"
-    out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
-    os.makedirs(out_dir, exist_ok=True)
+    out_dir, may_create = resolve_output_dir()
+    if may_create:
+        os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "entry.txt")
     with open(path, "w", encoding="utf-8") as f:
         f.write(RECIPE)
     print(f"Wrote {path} ({len(RECIPE)} characters)")
+
 
 if __name__ == "__main__":
     main()
